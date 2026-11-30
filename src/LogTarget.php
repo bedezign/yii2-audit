@@ -75,15 +75,16 @@ class LogTarget extends Target
      */
     public function collect($messages, $final)
     {
-        if ($this->exportAtIntervals) {
-            parent::collect($messages, $final);
+        $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
+
+        if ($this->exportAtIntervals && !empty($this->messages)) {
+            // Exports and empties the buffer at the end and whenever it holds $exportInterval messages
+            parent::collect([], $final);
         }
-        else {
-            $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
-            if ($final) {
-                $this->export();
-                $this->messages = [];
-            }
+        elseif ($final) {
+            // The panels have to be saved at the end, also when no message was collected
+            $this->export();
+            $this->messages = [];
         }
     }
 }
