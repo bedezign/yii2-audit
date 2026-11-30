@@ -29,6 +29,14 @@ class LogTarget extends Target
     public $exportAtIntervals = false;
 
     /**
+     * @var int Maximum number of messages that are kept until the export at the end of the request. Beyond that the
+     * oldest messages are dropped, so the panels store the most recent ones only. This bounds the memory usage of
+     * processes that keep logging and never reach their end, like queue workers and other long-running console commands.
+     * Set this to 0 to keep every message. Not used with [[exportAtIntervals]], which empties the buffer at every export.
+     */
+    public $maxMessages = 10000;
+
+    /**
      * @param Audit $module
      * @param array $config
      */
@@ -75,15 +83,20 @@ class LogTarget extends Target
      */
     public function collect($messages, $final)
     {
-        if ($this->exportAtIntervals) {
-            parent::collect($messages, $final);
+        $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
+
+        if ($this->exportAtIntervals && !empty($this->messages)) {
+            // Exports and empties the buffer at the end and whenever it holds $exportInterval messages
+            parent::collect([], $final);
         }
-        else {
-            $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
-            if ($final) {
-                $this->export();
-                $this->messages = [];
-            }
+        elseif ($final) {
+            // The panels have to be saved at the end, also when no message was collected
+            $this->export();
+            $this->messages = [];
+        }
+        elseif ($this->maxMessages > 0 && count($this->messages) > $this->maxMessages) {
+            // A process that never reaches its end must not collect without bound
+            $this->messages = array_slice($this->messages, -$this->maxMessages);
         }
     }
 }

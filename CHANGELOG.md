@@ -3,6 +3,8 @@
 
 ## dev
 - Fixed `Undefined array key "traceHash"` in the database panel with yii2-debug 2.1.23+, which is now the minimum version (#294, #295)
+- Fixed lost panel data with the log target option `exportAtIntervals`: a request or console command that logged nothing for the target until its end did not save its panels, for example the data of `Audit::data()` (#232)
+- Fixed unbounded memory usage of long-running console commands like queue workers: the log target keeps the most recent `maxMessages` messages (default `10000`) until its export at the end and drops older ones. Set `'maxMessages' => 0` in the module option `logConfig` to keep every message as before (#232)
 
 ## 1.2.8
 - Added migration for table `audit_trail`, changed `old_value` & `new_value` to `LONGTEXT` (#304)
