@@ -70,6 +70,39 @@ class LogTargetTest extends AuditTestCase
         $this->assertSame(1, $target->exports);
     }
 
+    public function testOnlyTheMostRecentMessagesAreKept()
+    {
+        $target = $this->target(['maxMessages' => 3]);
+
+        $target->collect($this->messages(1, 2), false);
+        $target->collect($this->messages(3, 5), false);
+
+        $this->assertSame(0, $target->exports);
+        $this->assertSame(['message 3', 'message 4', 'message 5'], array_column($target->messages, 0));
+
+        $target->collect([], true);
+        $this->assertSame(['message 3', 'message 4', 'message 5'], array_column($target->exportedMessages, 0));
+    }
+
+    public function testEveryMessageIsKeptWithoutLimit()
+    {
+        $target = $this->target(['maxMessages' => 0]);
+
+        $target->collect($this->messages(1, 5), false);
+
+        $this->assertCount(5, $target->messages);
+    }
+
+    public function testMessagesAreLimitedByDefault()
+    {
+        $target = $this->target();
+
+        $target->collect($this->messages(1, $target->maxMessages + 10), false);
+
+        $this->assertGreaterThan(0, $target->maxMessages);
+        $this->assertCount($target->maxMessages, $target->messages);
+    }
+
     public function testExportAtIntervalsExportsWhenTheIntervalIsReached()
     {
         $target = $this->target(['exportAtIntervals' => true, 'exportInterval' => 2]);
