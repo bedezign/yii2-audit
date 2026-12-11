@@ -1,4 +1,5 @@
 <?php
+// file generated with AI assistance: Claude Code - 2026-12-11 21:02:59 UTC
 /**
  * @link      http://www.yiiframework.com/
  * @copyright Copyright (c) 2008 Yii Software LLC
@@ -27,6 +28,17 @@ class LogTarget extends Target
      * If you however expect to do an obscene amount of logging you can enable this.
      */
     public $exportAtIntervals = false;
+
+    /**
+     * @var int Maximum number of messages that are kept until the export at the end of the request. Beyond that the
+     * oldest messages are dropped, so the panels store the most recent ones only. This bounds the memory usage of
+     * processes that keep logging and never reach their end, like queue workers and other long-running console commands.
+     * Set this to 0 to keep every message. Not used with [[exportAtIntervals]] and an [[exportInterval]] above 0, where
+     * the export at intervals empties the buffer; with an [[exportInterval]] of 0 the limit applies.
+     * The limit counts messages, not bytes. [[\yii\db\Command]] logs every SQL statement with its parameters, so a
+     * process with large statements, like an import, uses accordingly more memory for the same number of messages.
+     */
+    public $maxMessages = 10000;
 
     /**
      * @param Audit $module
@@ -75,15 +87,23 @@ class LogTarget extends Target
      */
     public function collect($messages, $final)
     {
-        if ($this->exportAtIntervals) {
-            parent::collect($messages, $final);
+        $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
+
+        if ($this->exportAtIntervals && !empty($this->messages)) {
+            // Exports and empties the buffer at the end and whenever it holds $exportInterval messages
+            parent::collect([], $final);
         }
-        else {
-            $this->messages = array_merge($this->messages, static::filterMessages($messages, $this->getLevels(), $this->categories, $this->except));
-            if ($final) {
-                $this->export();
-                $this->messages = [];
-            }
+        elseif ($final) {
+            // The panels have to be saved at the end, also when no message was collected
+            $this->export();
+            $this->messages = [];
+        }
+
+        // A process that never reaches its end must not collect without bound. The export at intervals empties the
+        // buffer itself, unless $exportInterval is 0
+        $emptiedAtIntervals = $this->exportAtIntervals && $this->exportInterval > 0;
+        if (!$emptiedAtIntervals && $this->maxMessages > 0 && count($this->messages) > $this->maxMessages) {
+            $this->messages = array_slice($this->messages, -$this->maxMessages);
         }
     }
 }
