@@ -1,4 +1,5 @@
 <?php
+// file generated with AI assistance: Claude Code - 2026-12-11 21:02:59 UTC
 
 namespace tests\codeception\unit;
 
@@ -123,6 +124,33 @@ class LogTargetTest extends AuditTestCase
         $target->collect([], true);
 
         $this->assertSame(1, $target->exports);
+    }
+
+    public function testExportAtIntervalsWithoutIntervalKeepsOnlyTheMostRecentMessages()
+    {
+        $target = $this->target(['exportAtIntervals' => true, 'exportInterval' => 0, 'maxMessages' => 3]);
+
+        $target->collect($this->messages(1, 5), false);
+
+        $this->assertSame(0, $target->exports);
+        $this->assertSame(['message 3', 'message 4', 'message 5'], array_column($target->messages, 0));
+
+        $target->collect([], true);
+        $this->assertSame(1, $target->exports);
+        $this->assertSame(['message 3', 'message 4', 'message 5'], array_column($target->exportedMessages, 0));
+    }
+
+    public function testExportAtIntervalsKeepsEveryMessageUntilTheInterval()
+    {
+        $target = $this->target(['exportAtIntervals' => true, 'exportInterval' => 5, 'maxMessages' => 3]);
+
+        $target->collect($this->messages(1, 4), false);
+        $this->assertSame(0, $target->exports);
+        $this->assertCount(4, $target->messages);
+
+        $target->collect($this->messages(5, 5), false);
+        $this->assertSame(1, $target->exports);
+        $this->assertCount(5, $target->exportedMessages);
     }
 
     public function testExportAtIntervalsSavesExtraDataWithoutMessages()

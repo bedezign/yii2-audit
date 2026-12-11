@@ -1,4 +1,5 @@
 <?php
+// file generated with AI assistance: Claude Code - 2026-12-11 21:02:59 UTC
 /**
  * @link      http://www.yiiframework.com/
  * @copyright Copyright (c) 2008 Yii Software LLC
@@ -32,7 +33,10 @@ class LogTarget extends Target
      * @var int Maximum number of messages that are kept until the export at the end of the request. Beyond that the
      * oldest messages are dropped, so the panels store the most recent ones only. This bounds the memory usage of
      * processes that keep logging and never reach their end, like queue workers and other long-running console commands.
-     * Set this to 0 to keep every message. Not used with [[exportAtIntervals]], which empties the buffer at every export.
+     * Set this to 0 to keep every message. Not used with [[exportAtIntervals]] and an [[exportInterval]] above 0, where
+     * the export at intervals empties the buffer; with an [[exportInterval]] of 0 the limit applies.
+     * The limit counts messages, not bytes. [[\yii\db\Command]] logs every SQL statement with its parameters, so a
+     * process with large statements, like an import, uses accordingly more memory for the same number of messages.
      */
     public $maxMessages = 10000;
 
@@ -94,8 +98,11 @@ class LogTarget extends Target
             $this->export();
             $this->messages = [];
         }
-        elseif ($this->maxMessages > 0 && count($this->messages) > $this->maxMessages) {
-            // A process that never reaches its end must not collect without bound
+
+        // A process that never reaches its end must not collect without bound. The export at intervals empties the
+        // buffer itself, unless $exportInterval is 0
+        $emptiedAtIntervals = $this->exportAtIntervals && $this->exportInterval > 0;
+        if (!$emptiedAtIntervals && $this->maxMessages > 0 && count($this->messages) > $this->maxMessages) {
             $this->messages = array_slice($this->messages, -$this->maxMessages);
         }
     }
